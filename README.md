@@ -2,12 +2,12 @@
 
 Proyecto final de Tendencias en ASI 2026-2.
 
-Un ESP32 con un sensor DHT11 mide temperatura y humedad cada 5 segundos y las publica por MQTT. Un backend en Docker las guarda en PostgreSQL, las muestra en un dashboard en tiempo real y registra una alerta si la temperatura pasa de 30 °C.
+Un ESP32 con un sensor DHT11 y un BMP180 mide temperatura, humedad y presión atmosférica cada 5 segundos y las publica por MQTT. Un backend en Docker las guarda en PostgreSQL, las muestra en un dashboard en tiempo real y registra una alerta si la temperatura pasa de 30 °C.
 
 ## Arquitectura
 
 ```
-ESP32 + DHT11 ──MQTT──> Mosquitto ──> Backend (FastAPI) ──> PostgreSQL
+ESP32 + DHT11 + BMP180 ──MQTT──> Mosquitto ──> Backend (FastAPI) ──> PostgreSQL
  (o simulador.py)                          │
                                            └── API REST ──> Dashboard (Nginx + Chart.js)
 ```
@@ -20,7 +20,7 @@ ESP32 + DHT11 ──MQTT──> Mosquitto ──> Backend (FastAPI) ──> Post
 | Frontend | HTML + JavaScript + Chart.js en Nginx | 8080 |
 
 - Tópico MQTT: `sala/servidores/clima`
-- Mensaje: `{"temp": 24.5, "hum": 60}`
+- Mensaje: `{"temp": 24.5, "hum": 60, "pres": 751.2}` (la presión es opcional)
 - Endpoints: `GET /lecturas`, `GET /lecturas/ultima`, `GET /alertas`
 
 ## Estructura
@@ -65,8 +65,8 @@ python simulador.py
 
 ## Sensor real (ESP32)
 
-1. En el Arduino IDE, instalar la placa **esp32 (Espressif)** y las librerías **PubSubClient** y **DHT sensor library** (Adafruit).
-2. Conectar el DHT11: VCC a 3V3, GND a GND, DATA a D4.
+1. En el Arduino IDE, instalar la placa **esp32 (Espressif)** y las librerías **PubSubClient**, **DHT sensor library** (Adafruit) y **Adafruit BMP085 Library** (sirve para el BMP180).
+2. Conectar el DHT11 (VCC a 3V3, GND a GND, DATA a D4) y el BMP180 (VIN a 3V3, GND a GND, SDA a D21, SCL a D22). En Bogotá la presión normal es de unos 750 hPa por la altura; no es un error.
 3. En `esp32/sensor_clima/`, copiar `secrets.example.h` como `secrets.h` y poner el nombre y la clave del hotspot y la IP del computador que corre Docker (en Windows: `ipconfig`).
 4. Elegir la placa **ESP32 Dev Module** y subir `sensor_clima.ino`. Si se queda en "Connecting...", mantener presionado BOOT.
 5. En el Monitor Serie (115200 baudios) debe aparecer `Enviado: {...}` cada 5 segundos.

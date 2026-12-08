@@ -41,14 +41,14 @@ def consultar(sql, params=None):
         conn.close()
 
 
-def guardar_lectura(temp, hum):
+def guardar_lectura(temp, hum, pres=None):
     """Guarda una lectura y, si pasa el límite, una alerta."""
     conn = psycopg2.connect(**DB)
     try:
         with conn, conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO lecturas (temperatura, humedad) VALUES (%s, %s)",
-                (temp, hum),
+                "INSERT INTO lecturas (temperatura, humedad, presion) VALUES (%s, %s, %s)",
+                (temp, hum, pres),
             )
             if temp > LIMITE_TEMP:
                 cur.execute(
@@ -71,8 +71,9 @@ def al_recibir(client, userdata, msg):
         datos = json.loads(msg.payload)
         temp = float(datos["temp"])
         hum = float(datos["hum"])
-        guardar_lectura(temp, hum)
-        print(f"Lectura guardada: {temp} °C, {hum} %")
+        pres = float(datos["pres"]) if datos.get("pres") is not None else None
+        guardar_lectura(temp, hum, pres)
+        print(f"Lectura guardada: {temp} °C, {hum} %, {pres} hPa")
     except Exception as e:
         print(f"Mensaje ignorado ({e}): {msg.payload!r}")
 

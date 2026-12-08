@@ -32,8 +32,9 @@ try:
         else:
             temp = round(random.uniform(22, 28), 1)
         hum = round(random.uniform(40, 70), 1)
+        pres = round(random.uniform(748, 754), 1)   # hPa, aprox. en Bogotá
 
-        mensaje = json.dumps({"temp": temp, "hum": hum})
+        mensaje = json.dumps({"temp": temp, "hum": hum, "pres": pres})
         cliente.publish(TOPICO, mensaje)
         print("Enviado:", mensaje)
         time.sleep(5)

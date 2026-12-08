@@ -1,18 +1,24 @@
 /*
   Sensor del monitor de cuarto de servidores
-  ESP32 + DHT11 -> publica {"temp": 24.5, "hum": 60} por MQTT cada 5 segundos
+  ESP32 + DHT11 + BMP180 -> publica {"temp": 24.5, "hum": 60, "pres": 751.2}
+  por MQTT cada 5 segundos
 
   Librerías (Gestor de bibliotecas del Arduino IDE):
     - PubSubClient (Nick O'Leary)
     - DHT sensor library (Adafruit)
+    - Adafruit BMP085 Library (sirve para el BMP180)
   Placa: ESP32 Dev Module
 
-  Conexión del DHT11:  VCC -> 3V3   GND -> GND   DATA -> D4
+  Conexiones:
+    DHT11:  VCC -> 3V3   GND -> GND   DATA -> D4
+    BMP180: VIN -> 3V3   GND -> GND   SDA  -> D21   SCL -> D22
 */
 
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <DHT.h>
+#include <Wire.h>
+#include <Adafruit_BMP085.h>
 #include "secrets.h"   // WIFI_SSID, WIFI_PASS, MQTT_SERVER
 
 #define PIN_DHT    4
@@ -23,6 +29,9 @@
 const char* TOPICO = "sala/servidores/clima";
 
 DHT dht(PIN_DHT, TIPO_DHT);
+Adafruit_BMP085 bmp;
+bool hayBMP = false;
+
 WiFiClient wifi;
 PubSubClient mqtt(wifi);
 unsigned long ultimoEnvio = 0;
@@ -57,6 +66,11 @@ void setup() {
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT);
   dht.begin();
+
+  // Si el BMP180 no responde, el sistema sigue funcionando sin presión
+  hayBMP = bmp.begin();
+  Serial.println(hayBMP ? "BMP180 listo" : "BMP180 no encontrado (revisen SDA/SCL)");
+
   conectarWiFi();
   mqtt.setServer(MQTT_SERVER, 1883);
 }
@@ -76,8 +90,16 @@ void loop() {
       return;
     }
 
-    char mensaje[64];
-    snprintf(mensaje, sizeof(mensaje), "{\"temp\": %.1f, \"hum\": %.1f}", temp, hum);
+    char mensaje[80];
+    if (hayBMP) {
+      float pres = bmp.readPressure() / 100.0;   // Pa -> hPa
+      snprintf(mensaje, sizeof(mensaje),
+               "{\"temp\": %.1f, \"hum\": %.1f, \"pres\": %.1f}", temp, hum, pres);
+    } else {
+      snprintf(mensaje, sizeof(mensaje),
+               "{\"temp\": %.1f, \"hum\": %.1f}", temp, hum);
+    }
+
     mqtt.publish(TOPICO, mensaje);
     Serial.print("Enviado: ");
     Serial.println(mensaje);

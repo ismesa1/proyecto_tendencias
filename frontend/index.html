@@ -35,7 +35,7 @@
 </head>
 <body>
   <h1>Monitor del cuarto de servidores</h1>
-  <p class="sub">ESP32 + DHT11 → MQTT → FastAPI → PostgreSQL → este dashboard</p>
+  <p class="sub">ESP32 + DHT11 + BMP180 → MQTT → FastAPI → PostgreSQL → este dashboard</p>
 
   <div id="alerta" class="alerta"></div>
 
@@ -47,6 +47,10 @@
     <div class="tarjeta">
       <div class="etiqueta">Humedad</div>
       <div class="valor" id="hum">-- %</div>
+    </div>
+    <div class="tarjeta">
+      <div class="etiqueta">Presión atmosférica</div>
+      <div class="valor" id="pres">-- hPa</div>
     </div>
     <div class="tarjeta">
       <div class="etiqueta">Última lectura</div>
@@ -109,6 +113,8 @@
           t.textContent = `${ultima.temperatura.toFixed(1)} °C`;
           t.classList.toggle("caliente", ultima.temperatura > LIMITE);
           document.getElementById("hum").textContent = `${ultima.humedad.toFixed(0)} %`;
+          document.getElementById("pres").textContent =
+            ultima.presion != null ? `${ultima.presion.toFixed(0)} hPa` : "-- hPa";
           document.getElementById("hora").textContent = hora(ultima.fecha);
 
           const banner = document.getElementById("alerta");
