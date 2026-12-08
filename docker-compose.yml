@@ -1,0 +1,58 @@
+services:
+  # Broker MQTT: recibe los mensajes del ESP32 o del simulador
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  # Base de datos: guarda lecturas y alertas
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: monitor
+      POSTGRES_USER: monitor
+      POSTGRES_PASSWORD: monitor123
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitor -d monitor"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Backend: escucha MQTT, guarda en la base de datos y expone la API
+  backend:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_NAME: monitor
+      DB_USER: monitor
+      DB_PASSWORD: monitor123
+      MQTT_HOST: mosquitto
+      MQTT_TOPIC: sala/servidores/clima
+      LIMITE_TEMP: "30"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+
+  # Frontend: dashboard servido con Nginx
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+
+volumes:
+  datos:

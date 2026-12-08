@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor del cuarto de servidores</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0f172a; color: #e2e8f0;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.6rem; }
+    .sub { color: #94a3b8; margin: 0 0 20px; }
+    .alerta {
+      display: none; padding: 14px 18px; margin-bottom: 20px; border-radius: 10px;
+      background: #dc2626; color: white; font-weight: 600; font-size: 1.1rem;
+      animation: parpadeo 1s infinite alternate;
+    }
+    @keyframes parpadeo { from { opacity: 1; } to { opacity: .7; } }
+    .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .tarjeta { background: #1e293b; border-radius: 12px; padding: 18px; }
+    .tarjeta .etiqueta { color: #94a3b8; font-size: .9rem; }
+    .tarjeta .valor { font-size: 2.6rem; font-weight: 700; margin-top: 6px; }
+    .caliente { color: #f87171; }
+    .panel { background: #1e293b; border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+    .panel h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { text-align: left; padding: 8px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 500; }
+    .estado { font-size: .85rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <h1>Monitor del cuarto de servidores</h1>
+  <p class="sub">ESP32 + DHT11 → MQTT → FastAPI → PostgreSQL → este dashboard</p>
+
+  <div id="alerta" class="alerta"></div>
+
+  <div class="tarjetas">
+    <div class="tarjeta">
+      <div class="etiqueta">Temperatura</div>
+      <div class="valor" id="temp">-- °C</div>
+    </div>
+    <div class="tarjeta">
+      <div class="etiqueta">Humedad</div>
+      <div class="valor" id="hum">-- %</div>
+    </div>
+    <div class="tarjeta">
+      <div class="etiqueta">Última lectura</div>
+      <div class="valor" id="hora" style="font-size:1.6rem">--</div>
+      <div class="estado" id="estado">Conectando...</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Últimas lecturas</h2>
+    <canvas id="grafica" height="110"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2>Alertas recientes</h2>
+    <table>
+      <thead><tr><th>Fecha</th><th>Temperatura</th><th>Mensaje</th></tr></thead>
+      <tbody id="tablaAlertas"><tr><td colspan="3">Sin alertas</td></tr></tbody>
+    </table>
+  </div>
+
+  <script>
+    // La API está en el mismo computador, puerto 8000
+    const API = `http://${location.hostname}:8000`;
+    const LIMITE = 30;
+
+    const grafica = new Chart(document.getElementById("grafica"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Temperatura (°C)", data: [], borderColor: "#f87171", tension: 0.3 },
+          { label: "Humedad (%)", data: [], borderColor: "#60a5fa", tension: 0.3 }
+        ]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
+          y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+        },
+        plugins: { legend: { labels: { color: "#e2e8f0" } } }
+      }
+    });
+
+    const hora = f => new Date(f).toLocaleTimeString("es-CO");
+
+    async function actualizar() {
+      try {
+        const [lecturas, alertas] = await Promise.all([
+          fetch(`${API}/lecturas?limite=30`).then(r => r.json()),
+          fetch(`${API}/alertas?limite=5`).then(r => r.json())
+        ]);
+
+        document.getElementById("estado").textContent = "Conectado a la API";
+
+        if (lecturas.length > 0) {
+          const ultima = lecturas[0];
+          const t = document.getElementById("temp");
+          t.textContent = `${ultima.temperatura.toFixed(1)} °C`;
+          t.classList.toggle("caliente", ultima.temperatura > LIMITE);
+          document.getElementById("hum").textContent = `${ultima.humedad.toFixed(0)} %`;
+          document.getElementById("hora").textContent = hora(ultima.fecha);
+
+          const banner = document.getElementById("alerta");
+          if (ultima.temperatura > LIMITE) {
+            banner.style.display = "block";
+            banner.textContent = `⚠ ALERTA: la temperatura está en ${ultima.temperatura.toFixed(1)} °C (límite ${LIMITE} °C)`;
+          } else {
+            banner.style.display = "none";
+          }
+
+          // La API devuelve la más reciente primero; la gráfica va de izquierda a derecha
+          const orden = [...lecturas].reverse();
+          grafica.data.labels = orden.map(l => hora(l.fecha));
+          grafica.data.datasets[0].data = orden.map(l => l.temperatura);
+          grafica.data.datasets[1].data = orden.map(l => l.humedad);
+          grafica.update();
+        }
+
+        const tabla = document.getElementById("tablaAlertas");
+        tabla.innerHTML = alertas.length === 0
+          ? "<tr><td colspan='3'>Sin alertas</td></tr>"
+          : alertas.map(a => `<tr><td>${new Date(a.fecha).toLocaleString("es-CO")}</td><td>${a.temperatura.toFixed(1)} °C</td><td>${a.mensaje}</td></tr>`).join("");
+      } catch (e) {
+        document.getElementById("estado").textContent = "Sin conexión con la API";
+      }
+    }
+
+    actualizar();
+    setInterval(actualizar, 5000);
+  </script>
+</body>
+</html>

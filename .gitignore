@@ -1,0 +1,13 @@
+# Datos del WiFi del ESP32 (no se suben)
+secrets.h
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editores y sistema
+.vscode/
+.DS_Store
+Thumbs.db
