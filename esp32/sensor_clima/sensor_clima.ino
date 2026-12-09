@@ -67,6 +67,10 @@ void setup() {
   pinMode(PIN_LED, OUTPUT);
   dht.begin();
 
+  pinMode(PIN_BMP_VCC, OUTPUT);
+  digitalWrite(PIN_BMP_VCC, HIGH);   // encender el BMP180
+  delay(50);                         // darle tiempo de arrancar
+
   // Si el BMP180 no responde, el sistema sigue funcionando sin presión
   hayBMP = bmp.begin();
   Serial.println(hayBMP ? "BMP180 listo" : "BMP180 no encontrado (revisen SDA/SCL)");
