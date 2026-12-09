@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Informe – Monitor de cuarto de servidores</title>
+<!--
+  Fuente del informe. Para regenerar el PDF (desde la carpeta docs/):
+  "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless=new --no-pdf-header-footer --print-to-pdf="informe.pdf" informe.html
+  O abrirlo en el navegador y usar Imprimir → Guardar como PDF (sin encabezados).
+  Lo marcado con la clase "pendiente" (recuadro amarillo) lo debe completar el grupo.
+-->
+<style>
+  @page { size: A4; margin: 2.2cm 2cm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    font-size: 10.5pt; line-height: 1.42; color: #1e293b; margin: 0;
+  }
+  h1, h2, h3 { color: #0f172a; line-height: 1.25; }
+  h2 { font-size: 16pt; margin: 0 0 10px; padding-bottom: 4px; border-bottom: 2px solid #3b82f6; break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 18px 0 6px; break-after: avoid; }
+  p { margin: 0 0 9px; text-align: justify; }
+  section { break-before: page; }
+  ul, ol { margin: 0 0 10px; padding-left: 22px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 10pt; break-inside: avoid; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #eff6ff; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; line-height: 1.35; background: #f8fafc;
+        border: 1px solid #e2e8f0; border-left: 3px solid #3b82f6; padding: 8px 10px; margin: 6px 0 12px;
+        white-space: pre-wrap; break-inside: avoid; }
+  figure { margin: 10px 0 16px; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid #e2e8f0; }
+  figcaption { font-size: 9.5pt; color: #475569; margin-top: 4px; }
+  .pendiente { background: #fef9c3; border: 1px dashed #ca8a04; padding: 8px 10px; margin: 8px 0 12px; font-size: 10pt; break-inside: avoid; }
+  .dato { background: #fef9c3; border-bottom: 1px dashed #ca8a04; padding: 0 3px; }
+  .salto { break-before: page; }
+  .foto { height: 230px; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+  /* Portada */
+  .portada { height: 25cm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .portada .curso { font-size: 13pt; color: #475569; letter-spacing: .5px; }
+  .portada h1 { font-size: 28pt; margin: 18px 0 8px; }
+  .portada .subtitulo { font-size: 14pt; color: #334155; margin-bottom: 40px; }
+  .portada .integrantes { font-size: 13pt; line-height: 1.8; margin: 0 auto 30px; }
+  .portada .fecha { font-size: 11pt; color: #475569; }
+  .indice { break-before: page; }
+  .indice ol { font-size: 12pt; line-height: 1.9; }
+</style>
+</head>
+<body>
+
+<!-- ===================== PORTADA ===================== -->
+<div class="portada">
+  <div class="curso">TENDENCIAS EN ASI · 2026-2</div>
+  <h1>Monitor de cuarto de servidores</h1>
+  <div class="subtitulo">Sistema IoT con ESP32, MQTT y servicios en Docker</div>
+  <div class="integrantes">
+    <div>David Reyes Ospina</div>
+    <div>Manuel Jose Restrepo Quintero</div>
+    <div>Isabela Mesa Valencia</div>
+    <div style="margin-top:22px; font-size:11pt; color:#475569">Profesor</div>
+    <div>Aldemir Vargas Eudor</div>
+  </div>
+  <div class="fecha">Proyecto final · 9 de diciembre de 2026</div>
+</div>
+
+<!-- ===================== ÍNDICE ===================== -->
+<div class="indice">
+  <h2>Contenido</h2>
+  <ol>
+    <li>Introducción</li>
+    <li>Arquitectura del sistema</li>
+    <li>Tecnologías utilizadas</li>
+    <li>Desarrollo e implementación
+      <ol type="a">
+        <li>Repositorio y organización del código</li>
+        <li>Sensor (ESP32, DHT11 y BMP180)</li>
+        <li>Servidor (broker, backend y base de datos)</li>
+        <li>Dashboard</li>
+        <li>Puesta en marcha</li>
+        <li>Pruebas y resultados</li>
+        <li>Plan B</li>
+      </ol>
+    </li>
+    <li>Conclusiones</li>
+  </ol>
+</div>
+
+<!-- ===================== 1. INTRODUCCIÓN ===================== -->
+<section>
+  <h2>1. Introducción</h2>
+  <h3>Descripción del problema</h3>
+  <p>Los cuartos de servidores necesitan condiciones ambientales controladas. Si la temperatura sube, los equipos se
+  degradan, se apagan para protegerse o fallan, y muchas veces nadie se entera hasta que el servicio ya se cayó. En una
+  sala pequeña, como la de una empresa mediana o un laboratorio universitario, comprar un sistema comercial de monitoreo
+  ambiental suele ser costoso, por lo que es común que no haya ninguno.</p>
+  <h3>Justificación de la solución</h3>
+  <p>Este proyecto construye un <strong>monitor de cuarto de servidores</strong> de bajo costo con tecnologías
+  actuales de Internet de las Cosas (IoT) y contenedores. Un microcontrolador ESP32 con un sensor DHT11 y un BMP180 mide
+  temperatura, humedad y presión atmosférica cada 5 segundos y publica los datos por MQTT. Un conjunto de servicios que
+  corre en Docker recibe esas lecturas, las guarda en una base de datos PostgreSQL, las muestra en un dashboard web en
+  tiempo real y registra una alerta cuando la temperatura pasa de 30 °C.</p>
+  <p>La solución se justifica por tres razones. Primero, el costo: el hardware (ESP32, DHT11 y BMP180) cuesta una
+  fracción de un equipo comercial, y todo el software es libre. Segundo, la detección temprana: el aviso aparece apenas
+  la temperatura pasa el límite, antes de que los equipos se apaguen, y el historial guardado permite revisar después
+  cuándo y por cuánto tiempo hubo calor. Tercero, la facilidad de despliegue y crecimiento: como los servicios corren en
+  Docker, el sistema se instala con un solo comando, y como los sensores publican por MQTT, se pueden agregar más
+  sensores o más consumidores de datos sin modificar lo que ya existe.</p>
+
+  <h3>Objetivo general</h3>
+  <p>Diseñar e implementar un sistema IoT que monitoree en tiempo real la temperatura y la humedad de un cuarto de
+  servidores y avise cuando la temperatura supere un límite seguro.</p>
+
+  <h3>Objetivos específicos</h3>
+  <ul>
+    <li>Programar un ESP32 que lea los sensores y publique las lecturas en un broker MQTT.</li>
+    <li>Desplegar con un solo comando (<code>docker compose up</code>) el broker, el backend, la base de datos y el
+      dashboard.</li>
+    <li>Guardar el historial de lecturas y alertas para poder consultarlo después.</li>
+    <li>Mostrar los valores actuales, una gráfica de las lecturas recientes y un aviso visible cuando hay alerta.</li>
+    <li>Contar con un simulador del sensor para probar el sistema sin hardware y como plan B en la demostración.</li>
+  </ul>
+
+  <h3>Alcance</h3>
+  <p>El sistema funciona en una red local: el ESP32 y el computador que corre Docker se conectan al mismo punto de acceso
+  (un hotspot). El límite de alerta es una temperatura mayor a 30 °C. No se incluyen autenticación de usuarios,
+  notificaciones por correo o mensajería ni despliegue en la nube; se mencionan como trabajo futuro en las conclusiones.</p>
+</section>
+
+<!-- ===================== 2. ARQUITECTURA ===================== -->
+<section>
+  <h2>2. Arquitectura del sistema</h2>
+  <p>El sistema sigue una arquitectura por capas, desacoplada mediante el modelo publicar/suscribir de MQTT. El sensor
+  no conoce al backend: solo publica en un tópico, y cualquier servicio suscrito recibe los datos. Los cuatro servicios
+  del servidor corren como contenedores independientes orquestados por Docker Compose.</p>
+
+  <figure>
+    <img src="diagrama_bloques.png" alt="Diagrama de bloques del sistema">
+    <figcaption>Figura 1. Diagrama de bloques del sistema.</figcaption>
+  </figure>
+
+  <h3>Recorrido de un dato</h3>
+  <ol>
+    <li>El ESP32 lee el DHT11 y el BMP180, arma el mensaje <code>{"temp": 31.0, "hum": 58.0, "pres": 751.2}</code> y lo
+      publica en el tópico <code>sala/servidores/clima</code> del broker Mosquitto (puerto 1883). Si la temperatura pasa
+      de 30 °C, además prende su LED.</li>
+    <li>Mosquitto entrega el mensaje a todos los suscriptores del tópico; en este caso, el backend.</li>
+    <li>El backend (FastAPI con paho-mqtt) decodifica el JSON, inserta la lectura en la tabla <code>lecturas</code> de
+      PostgreSQL y, como 31 °C es mayor a 30 °C, inserta también una fila en la tabla <code>alertas</code>.</li>
+    <li>El navegador carga el dashboard desde Nginx (puerto 8080). Cada 5 segundos el dashboard consulta la API REST
+      del backend (puerto 8000), que lee de PostgreSQL.</li>
+    <li>El dashboard muestra 31 °C en rojo, agrega el punto a la gráfica, enciende el aviso rojo y lista la alerta en la
+      tabla de alertas recientes.</li>
+  </ol>
+
+  <h3>Acuerdos entre los componentes</h3>
+  <table>
+    <tr><th style="width:32%">Elemento</th><th>Valor</th></tr>
+    <tr><td>Tópico MQTT</td><td><code>sala/servidores/clima</code></td></tr>
+    <tr><td>Mensaje del sensor</td><td><code>{"temp": 24.5, "hum": 60, "pres": 751.2}</code> cada 5 segundos (la presión es opcional)</td></tr>
+    <tr><td>Broker Mosquitto</td><td>puerto 1883</td></tr>
+    <tr><td>Backend FastAPI</td><td>puerto 8000, documentación en <code>/docs</code></td></tr>
+    <tr><td>Endpoints</td><td><code>GET /lecturas</code>, <code>GET /lecturas/ultima</code>, <code>GET /alertas</code></td></tr>
+    <tr><td>Dashboard (Nginx)</td><td>puerto 8080</td></tr>
+    <tr><td>PostgreSQL</td><td>puerto 5432; tablas <code>lecturas</code> (id, fecha, temperatura, humedad, presion) y <code>alertas</code> (id, fecha, temperatura, mensaje)</td></tr>
+    <tr><td>Límite de alerta</td><td>temperatura mayor a 30 °C</td></tr>
+  </table>
+  <p>Al inicio el mensaje solo tenía temperatura y humedad. Durante el desarrollo se agregó el sensor BMP180, así que se
+  amplió el contrato con el campo opcional <code>pres</code> y la columna <code>presion</code>. Como el campo es
+  opcional, el backend sigue aceptando mensajes sin presión, por ejemplo si el BMP180 no responde.</p>
+</section>
+
+<!-- ===================== 3. TECNOLOGÍAS ===================== -->
+<section>
+  <h2>3. Tecnologías utilizadas</h2>
+  <table>
+    <tr><th style="width:20%">Categoría</th><th style="width:30%">Tecnología</th><th>Uso en el proyecto</th></tr>
+    <tr><td rowspan="5">Lenguajes</td><td>C++ (framework Arduino)</td><td>Programa del ESP32</td></tr>
+    <tr><td>Python 3.12</td><td>Backend y simulador del sensor</td></tr>
+    <tr><td>SQL</td><td>Creación de tablas y consultas en PostgreSQL</td></tr>
+    <tr><td>HTML, CSS y JavaScript</td><td>Dashboard</td></tr>
+    <tr><td>YAML</td><td>Definición de los servicios en Docker Compose</td></tr>
+    <tr><td rowspan="3">Hardware</td><td>ESP32 (ESP32 Dev Module)</td><td>Microcontrolador con WiFi</td></tr>
+    <tr><td>DHT11</td><td>Sensor de temperatura y humedad</td></tr>
+    <tr><td>BMP180</td><td>Sensor de presión atmosférica (I²C)</td></tr>
+    <tr><td rowspan="3">Protocolos</td><td>MQTT</td><td>Envío de lecturas del sensor al servidor</td></tr>
+    <tr><td>HTTP / REST con JSON</td><td>Comunicación entre el dashboard y el backend</td></tr>
+    <tr><td>WiFi 2.4 GHz e I²C</td><td>Red del ESP32 y bus del BMP180</td></tr>
+    <tr><td rowspan="4">Servicios</td><td>Eclipse Mosquitto 2</td><td>Broker MQTT</td></tr>
+    <tr><td>PostgreSQL 16</td><td>Base de datos</td></tr>
+    <tr><td>Nginx</td><td>Servidor web del dashboard</td></tr>
+    <tr><td>Uvicorn</td><td>Servidor que ejecuta la aplicación FastAPI</td></tr>
+    <tr><td rowspan="4">Frameworks y librerías</td><td>FastAPI</td><td>API REST del backend, con documentación en <code>/docs</code></td></tr>
+    <tr><td>paho-mqtt, psycopg2</td><td>Cliente MQTT y conexión a PostgreSQL desde Python</td></tr>
+    <tr><td>Chart.js 4</td><td>Gráfica del dashboard</td></tr>
+    <tr><td>PubSubClient, DHT sensor library, Adafruit BMP085</td><td>MQTT y lectura de sensores en el ESP32</td></tr>
+    <tr><td rowspan="4">Herramientas</td><td>Docker y Docker Compose</td><td>Contenedores y orquestación local</td></tr>
+    <tr><td>Git y GitHub</td><td>Control de versiones y trabajo en equipo (ramas y pull requests)</td></tr>
+    <tr><td>Arduino IDE / PlatformIO</td><td>Compilar y cargar el programa en el ESP32</td></tr>
+    <tr><td>Visual Studio Code</td><td>Edición del código</td></tr>
+  </table>
+  <p>A continuación se describen las tecnologías principales y por qué se eligieron.</p>
+
+  <h3>ESP32, DHT11 y BMP180</h3>
+  <p>El ESP32 es un microcontrolador de bajo costo con WiFi integrado, lo que le permite publicar datos directamente en
+  la red sin hardware adicional. Se programa en C++ con el framework de Arduino. El <strong>DHT11</strong> mide
+  temperatura (0 a 50 °C, ±2 °C) y humedad relativa (20 a 90 %, ±5 %) por un solo pin digital. El
+  <strong>BMP180</strong> mide presión atmosférica por el bus I²C. En Bogotá la presión normal ronda los 750 hPa por la
+  altura, y no los 1013 hPa del nivel del mar.</p>
+
+  <h3>MQTT y Mosquitto</h3>
+  <p>MQTT es un protocolo de mensajería ligero, diseñado para dispositivos con pocos recursos y redes poco confiables.
+  Usa el modelo <strong>publicar/suscribir</strong>: los clientes publican mensajes en un <em>tópico</em> y un
+  <em>broker</em> los reenvía a los clientes suscritos. Así el sensor no necesita saber quién recibe los datos, y se
+  pueden agregar más consumidores (otro dashboard, un servicio de notificaciones) sin tocar el ESP32. Se usó
+  <strong>Eclipse Mosquitto</strong> como broker, configurado para escuchar en el puerto 1883 y aceptar conexiones
+  anónimas, que es suficiente para una red local de demostración.</p>
+
+  <h3>Docker y Docker Compose</h3>
+  <p>Docker empaqueta cada servicio con sus dependencias en un contenedor aislado. Docker Compose describe los cuatro
+  servicios (broker, base de datos, backend y frontend), sus puertos, variables de entorno y dependencias en un solo
+  archivo, <code>docker-compose.yml</code>. Gracias a esto el sistema se levanta igual en cualquier computador con un
+  solo comando, sin instalar Python, PostgreSQL ni Mosquitto a mano. Compose también controla el orden de arranque: el
+  backend espera a que PostgreSQL pase su chequeo de salud.</p>
+
+  <h3>FastAPI</h3>
+  <p>FastAPI es un framework web de Python moderno y rápido de programar. Genera automáticamente la documentación
+  interactiva de la API en <code>/docs</code> (OpenAPI/Swagger), lo que facilita probar los endpoints. En el backend se
+  combina con la librería <strong>paho-mqtt</strong>, que mantiene la suscripción al broker en un hilo en segundo plano
+  mientras FastAPI atiende las peticiones HTTP.</p>
+
+  <h3>PostgreSQL</h3>
+  <p>PostgreSQL es una base de datos relacional de código abierto. Guarda el historial de lecturas y alertas, lo que
+  permite consultar datos pasados y no solo el valor actual. Los datos se guardan en un volumen de Docker
+  (<code>datos</code>), por lo que se conservan aunque se reinicien los contenedores.</p>
+
+  <h3>Nginx, JavaScript y Chart.js</h3>
+  <p>El dashboard es una página HTML con JavaScript, servida por <strong>Nginx</strong>, un servidor web ligero. La
+  página consulta la API con <code>fetch</code> cada 5 segundos y dibuja la gráfica con <strong>Chart.js</strong>, una
+  librería de gráficas para el navegador. Como la API está en otro puerto, el backend habilita CORS para permitir esas
+  consultas.</p>
+</section>
+
+<!-- ===================== 4. DESARROLLO ===================== -->
+<section>
+  <h2>4. Desarrollo e implementación</h2>
+  <h3>4.1 Repositorio y organización del código</h3>
+  <p><strong>Repositorio:</strong> <a href="https://github.com/ismesa1/proyecto_tendencias">https://github.com/ismesa1/proyecto_tendencias</a></p>
+  <p>El trabajo se dividió por capas del sistema: hardware y simulador, servidor, y dashboard con documentación. Cada
+  integrante trabajó en su carpeta y los cambios se integraron con Git (ramas y pull requests en GitHub). El código está
+  organizado en una carpeta por componente:</p>
+  <table>
+    <tr><th>Carpeta</th><th>Contenido</th></tr>
+    <tr><td><code>esp32/sensor_clima/</code></td><td>Programa del ESP32 y plantilla de credenciales WiFi</td></tr>
+    <tr><td><code>simulador/</code></td><td>Sensor simulado en Python</td></tr>
+    <tr><td><code>backend/</code></td><td>API en FastAPI y su Dockerfile</td></tr>
+    <tr><td><code>db/init.sql</code></td><td>Creación de las tablas</td></tr>
+    <tr><td><code>mosquitto/</code></td><td>Configuración del broker</td></tr>
+    <tr><td><code>frontend/</code></td><td>Dashboard</td></tr>
+    <tr><td><code>docs/</code></td><td>Informe, diagrama y guion del video</td></tr>
+    <tr><td><code>docker-compose.yml</code></td><td>Definición de los cuatro servicios</td></tr>
+  </table>
+
+  <h3>4.2 Sensor (ESP32, DHT11 y BMP180)</h3>
+  <table>
+    <tr><th>Componente</th><th>Pin del componente</th><th>Pin del ESP32</th></tr>
+    <tr><td rowspan="3">DHT11</td><td>VCC</td><td>3V3</td></tr>
+    <tr><td>GND</td><td>GND</td></tr>
+    <tr><td>DATA</td><td>D4 (GPIO 4)</td></tr>
+    <tr><td rowspan="4">BMP180</td><td>VIN</td><td>D23 (GPIO 23, se pone en alto al arrancar para alimentarlo)</td></tr>
+    <tr><td>GND</td><td>GND</td></tr>
+    <tr><td>SDA</td><td>D21 (GPIO 21)</td></tr>
+    <tr><td>SCL</td><td>D22 (GPIO 22)</td></tr>
+    <tr><td>LED de alerta</td><td>—</td><td>D2 (LED azul integrado en la placa)</td></tr>
+  </table>
+  <p>El BMP180 consume menos de 1 mA, por lo que se alimenta desde un pin de salida (GPIO 23) que el programa pone en
+  alto al arrancar. Esto deja libre el pin de 3V3 para el DHT11.</p>
+
+  <div class="pendiente foto">PENDIENTE: foto del montaje (ESP32, DHT11 y BMP180 conectados).</div>
+
+  <p>El programa (<code>sensor_clima.ino</code>) se conecta al hotspot y al broker, y luego, cada 5 segundos, lee los
+  sensores, arma el JSON y lo publica. Si el BMP180 no responde, el sistema sigue funcionando y envía el mensaje sin
+  presión. Si se pierde la conexión WiFi o MQTT, el programa vuelve a conectarse. El nombre y la clave del hotspot y la IP
+  del computador que corre Docker están en <code>secrets.h</code>, que está en el <code>.gitignore</code> y no se sube al
+  repositorio; en su lugar se sube una plantilla, <code>secrets.example.h</code>.</p>
+<pre>if (millis() - ultimoEnvio &gt;= 5000) {
+  ultimoEnvio = millis();
+  float temp = dht.readTemperature();
+  float hum  = dht.readHumidity();
+  if (isnan(temp) || isnan(hum)) return;          // lectura fallida: se descarta
+
+  char mensaje[80];
+  if (hayBMP) {
+    float pres = bmp.readPressure() / 100.0;     // Pa -&gt; hPa
+    snprintf(mensaje, sizeof(mensaje),
+             "{\"temp\": %.1f, \"hum\": %.1f, \"pres\": %.1f}", temp, hum, pres);
+  } else {
+    snprintf(mensaje, sizeof(mensaje), "{\"temp\": %.1f, \"hum\": %.1f}", temp, hum);
+  }
+  mqtt.publish(TOPICO, mensaje);
+  digitalWrite(PIN_LED, temp &gt; LIMITE ? HIGH : LOW);   // LED de alerta
+}</pre>
+
+  <p><strong>Simulador.</strong> <code>simulador.py</code> usa paho-mqtt para publicar cada 5 segundos una lectura
+  aleatoria en el mismo tópico y con el mismo formato que el ESP32. El 15 % de las veces envía una temperatura entre 31
+  y 35 °C para probar la alerta. Permitió desarrollar y probar el backend y el dashboard antes de tener el sensor
+  armado, y es el plan B si el hardware o el WiFi fallan el día de la demostración.</p>
+
+  <h3>4.3 Servidor (broker, backend y base de datos)</h3>
+  <p><code>docker-compose.yml</code> define cuatro servicios: <code>mosquitto</code> (imagen
+  <code>eclipse-mosquitto:2</code>), <code>db</code> (<code>postgres:16</code> con un chequeo de salud), <code>backend</code>
+  (construido desde <code>backend/Dockerfile</code> sobre <code>python:3.12-slim</code>) y <code>frontend</code>
+  (<code>nginx:alpine</code>). La configuración del backend (host de la base de datos, tópico, límite de temperatura) llega
+  por variables de entorno, así que se puede cambiar sin tocar el código.</p>
+  <p>Las tablas se crean con <code>db/init.sql</code>, que PostgreSQL ejecuta automáticamente la primera vez que crea la
+  base de datos:</p>
+<pre>CREATE TABLE lecturas (
+    id SERIAL PRIMARY KEY, fecha TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    temperatura REAL NOT NULL, humedad REAL NOT NULL, presion REAL);
+CREATE TABLE alertas (
+    id SERIAL PRIMARY KEY, fecha TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    temperatura REAL NOT NULL, mensaje TEXT NOT NULL);</pre>
+  <p>Al arrancar, el backend se conecta al broker (reintentando mientras Mosquitto termina de iniciar), se suscribe al
+  tópico y procesa cada mensaje en segundo plano. Si un mensaje no tiene el formato esperado, se ignora y se registra en
+  el log, sin detener el servicio.</p>
+<pre>def al_recibir(client, userdata, msg):
+    datos = json.loads(msg.payload)
+    temp = float(datos["temp"])
+    hum = float(datos["hum"])
+    pres = float(datos["pres"]) if datos.get("pres") is not None else None
+    guardar_lectura(temp, hum, pres)   # INSERT en lecturas y, si temp &gt; 30, en alertas</pre>
+  <table>
+    <tr><th>Endpoint</th><th>Respuesta</th></tr>
+    <tr><td><code>GET /</code></td><td>Estado del servicio, tópico y límite configurado</td></tr>
+    <tr><td><code>GET /lecturas?limite=50</code></td><td>Últimas lecturas, de la más reciente a la más antigua</td></tr>
+    <tr><td><code>GET /lecturas/ultima</code></td><td>La lectura más reciente</td></tr>
+    <tr><td><code>GET /alertas?limite=20</code></td><td>Últimas alertas registradas</td></tr>
+  </table>
+
+  <h3>4.4 Dashboard</h3>
+  <p>El dashboard (<code>frontend/index.html</code>) es una sola página sin frameworks. Cada 5 segundos consulta
+  <code>GET /lecturas/ultima</code>, <code>GET /lecturas</code> y <code>GET /alertas</code>, y actualiza:</p>
+  <ul>
+    <li>tarjetas con la última temperatura, humedad y presión en tamaño grande, y la hora de la lectura (la temperatura
+      se pinta en rojo si pasa de 30 °C);</li>
+    <li>una gráfica de líneas con las últimas 30 lecturas de temperatura y humedad;</li>
+    <li>un aviso rojo intermitente en la parte superior cuando la última temperatura supera el límite;</li>
+    <li>una tabla con las alertas más recientes;</li>
+    <li>un indicador del estado de la conexión con la API.</li>
+  </ul>
+  <p>La dirección de la API se arma con el mismo host desde el que se abrió la página, así que el dashboard funciona
+  tanto en <code>localhost</code> como desde otro equipo de la red. Para desarrollarlo antes de que el backend estuviera
+  listo, se agregó un <strong>modo demo</strong>: al abrir la página con <code>?demo</code> al final de la dirección,
+  genera datos de ejemplo en el navegador, con la misma lógica del simulador.</p>
+  <figure>
+    <img src="captura_dashboard_demo.png" alt="Dashboard con una alerta activa" style="max-width:88%">
+    <figcaption>Figura 2. Dashboard con una alerta activa (captura en modo demo).</figcaption>
+  </figure>
+  <div class="pendiente">PENDIENTE (opcional): reemplazar la Figura 2 por una captura del sistema real con datos del ESP32.</div>
+
+  <h3 class="salto">4.5 Puesta en marcha</h3>
+  <ol>
+    <li>Un celular o computador comparte internet (hotspot). El ESP32 y el computador con Docker se conectan a esa
+      red; el ESP32 solo funciona en redes de 2.4 GHz.</li>
+    <li>En el computador, con Docker Desktop abierto: <code>docker compose up -d --build</code>. Con
+      <code>docker compose ps</code> deben aparecer los cuatro contenedores.</li>
+    <li>Windows bloquea por defecto las conexiones entrantes, así que hay que permitir el puerto 1883 en el firewall
+      para que el ESP32 alcance el broker.</li>
+    <li>En <code>secrets.h</code> se pone el nombre y la clave del hotspot y la IP del computador (comando
+      <code>ipconfig</code>), y se sube el programa al ESP32.</li>
+    <li>El dashboard queda en <code>http://localhost:8080</code> y la documentación de la API en
+      <code>http://localhost:8000/docs</code>.</li>
+  </ol>
+
+  <h3>4.6 Pruebas y resultados</h3>
+  <p>Se hicieron pruebas funcionales de cada parte y del sistema completo. La última columna registra lo que se observó.</p>
+  <table>
+    <tr><th style="width:17%">Prueba</th><th style="width:31%">Cómo se hace</th><th style="width:24%">Resultado esperado</th><th>Resultado obtenido</th></tr>
+    <tr><td>Llegada de mensajes al broker</td><td><code>docker compose exec mosquitto mosquitto_sub -t sala/servidores/clima -v</code></td><td>Un JSON cada 5 s</td><td><span class="dato">completar</span></td></tr>
+    <tr><td>Backend sin hardware</td><td>Correr <code>python simulador.py</code> y consultar <code>/lecturas</code> en <code>/docs</code></td><td>Las lecturas aparecen en la base de datos</td><td><span class="dato">completar</span></td></tr>
+    <tr><td>Sensor real</td><td>Monitor Serie del ESP32 a 115200 baudios</td><td><code>Enviado: {...}</code> cada 5 s</td><td>El ESP32 publica las lecturas del DHT11 y del BMP180 por MQTT. <span class="dato">confirmar</span></td></tr>
+    <tr><td>Alerta</td><td>Calentar el sensor con la mano o un secador hasta pasar de 30 °C</td><td>Aviso rojo en el dashboard, fila en <code>/alertas</code> y LED azul encendido</td><td><span class="dato">completar</span></td></tr>
+    <tr><td>Persistencia</td><td><code>docker compose restart</code> y volver a abrir el dashboard</td><td>El historial se conserva</td><td><span class="dato">completar</span></td></tr>
+  </table>
+
+  <div style="break-inside: avoid">
+  <p>Durante la prueba con el sensor real se dejó el sistema funcionando y se obtuvieron estos datos de la base de
+  datos:</p>
+  <table>
+    <tr><th style="width:52%">Medida</th><th>Valor</th></tr>
+    <tr><td>Duración de la prueba</td><td><span class="dato">__ minutos</span></td></tr>
+    <tr><td>Lecturas guardadas / lecturas esperadas (una cada 5 s)</td><td><span class="dato">__ / __ (__ %)</span></td></tr>
+    <tr><td>Temperatura mínima, promedio y máxima</td><td><span class="dato">__ / __ / __ °C</span></td></tr>
+    <tr><td>Humedad mínima y máxima</td><td><span class="dato">__ / __ %</span></td></tr>
+    <tr><td>Presión promedio</td><td><span class="dato">__ hPa</span></td></tr>
+    <tr><td>Alertas registradas</td><td><span class="dato">__</span></td></tr>
+    <tr><td>Tiempo desde que el sensor pasa de 30 °C hasta que aparece el aviso en el dashboard</td><td><span class="dato">__ s</span> (máximo teórico: 10 s, un envío más una consulta)</td></tr>
+  </table>
+  </div>
+  <div class="pendiente">PENDIENTE: llenar las dos tablas con los datos de la prueba real y borrar este recuadro. Las cifras se
+  obtienen con:<br>
+  <code>docker compose exec db psql -U monitor -d monitor -c "SELECT count(*), min(fecha), max(fecha), min(temperatura), round(avg(temperatura)::numeric,1), max(temperatura), min(humedad), max(humedad), round(avg(presion)::numeric,1) FROM lecturas;"</code><br>
+  <code>docker compose exec db psql -U monitor -d monitor -c "SELECT count(*) FROM alertas;"</code><br>
+  Lecturas esperadas = duración en segundos ÷ 5.</div>
+
+  <h3>4.7 Plan B</h3>
+  <p>Si el día de la demostración falla el WiFi o el sensor, se usa el simulador, que publica en el mismo tópico y con el
+  mismo formato, así que el resto del sistema funciona sin cambios. Si tampoco es posible levantar los servicios, se
+  muestra el video de respaldo.</p>
+  <div class="pendiente">PENDIENTE: enlace al video de la demostración.</div>
+</section>
+
+<!-- ===================== 5. CONCLUSIONES ===================== -->
+<section>
+  <h2>5. Conclusiones</h2>
+  <h3>Análisis de los resultados</h3>
+  <div class="pendiente">PENDIENTE: completar los espacios amarillos con los datos de la sección 4.6 y ajustar el texto
+  si algo no funcionó como se esperaba.</div>
+  <p>El sistema cumplió el objetivo planteado: midió la temperatura, la humedad y la presión del cuarto, guardó
+  <span class="dato">__</span> lecturas en PostgreSQL y mostró cada una en el dashboard en tiempo real. Se recibieron
+  <span class="dato">__ %</span> de las lecturas esperadas; <span class="dato">explicar la causa de las faltantes, si
+  las hubo (por ejemplo, lecturas fallidas del DHT11, que el programa descarta, o cortes del WiFi)</span>.</p>
+  <p>Al calentar el sensor por encima de 30 °C, el aviso rojo apareció en el dashboard en unos
+  <span class="dato">__</span> segundos, dentro del máximo esperado de 10 s (5 s entre envíos del ESP32 más 5 s entre
+  consultas del dashboard), y el LED del ESP32 se encendió de inmediato porque la decisión se toma en el propio
+  dispositivo. Se registraron <span class="dato">__</span> alertas.</p>
+  <p>La temperatura medida estuvo entre <span class="dato">__ y __ °C</span>. El DHT11 tiene una precisión de ±2 °C, que es
+  suficiente para detectar un calentamiento peligroso, pero no para un control fino del clima de la sala. La presión
+  promedio fue de <span class="dato">__</span> hPa, coherente con la altura de Bogotá (unos 750 hPa).</p>
+  <p>Además, mientras la temperatura sigue alta el backend guarda una alerta en cada lectura, es decir, una cada 5
+  segundos. Esto cumple el requisito, pero llena la tabla de alertas con filas repetidas; es una de las mejoras
+  propuestas.</p>
+
+  <h3>Conclusiones generales</h3>
+  <ul>
+    <li>Se construyó un sistema IoT completo, desde el sensor hasta la visualización, con componentes de bajo costo y
+      software libre. Detecta y registra cuando la temperatura pasa de 30 °C, y lo avisa en el dashboard y en el propio
+      ESP32.</li>
+    <li>El modelo publicar/suscribir de MQTT desacopla el sensor del servidor. Esto permitió que cada integrante
+      trabajara en su capa en paralelo, usando el simulador mientras el hardware no estaba listo, y facilitó agregar el
+      BMP180 sin romper los demás componentes, porque el nuevo campo es opcional.</li>
+    <li>Docker Compose redujo la instalación de cuatro servicios a un solo comando y hace que el sistema se comporte
+      igual en cualquier computador, lo que es clave para una demostración en un equipo distinto al de desarrollo.</li>
+    <li>Definir desde el inicio los acuerdos comunes (tópico, formato del mensaje, puertos, endpoints y tablas) fue lo
+      que permitió integrar las tres partes. Cualquier cambio en esos acuerdos obliga a coordinar a todo el grupo.</li>
+    <li>Los puntos más delicados del montaje están en la red: el ESP32 solo usa 2.4 GHz, y el firewall de Windows
+      bloquea por defecto las conexiones entrantes al broker.</li>
+  </ul>
+  <h3>Trabajo futuro</h3>
+  <ul>
+    <li>Enviar notificaciones (correo, Telegram) cuando se registre una alerta, y evitar registrar una alerta nueva en
+      cada lectura mientras la temperatura sigue alta.</li>
+    <li>Agregar usuario y contraseña al broker y cifrado TLS, y autenticación en el dashboard.</li>
+    <li>Usar un sensor más preciso (DHT22 o SHT31) y varios sensores, uno por rack, con un tópico por sensor.</li>
+    <li>Permitir configurar el límite de alerta desde el dashboard y consultar el historial por rango de fechas.</li>
+    <li>Agregar análisis del historial: un endpoint de estadísticas (mínimo, máximo y promedio por hora o por día) y
+      gráficas de tendencia, para aprovechar los datos guardados.</li>
+  </ul>
+</section>
+
+</body>
+</html>

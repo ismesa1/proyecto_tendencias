@@ -11,7 +11,7 @@
 
   Conexiones:
     DHT11:  VCC -> 3V3   GND -> GND   DATA -> D4
-    BMP180: VIN -> 3V3   GND -> GND   SDA  -> D21   SCL -> D22
+    BMP180: VIN -> D23   GND -> GND   SDA  -> D21   SCL -> D22
 */
 
 #include <WiFi.h>
