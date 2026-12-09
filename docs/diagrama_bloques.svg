@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 470" width="1160" height="470" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect width="1160" height="470" fill="#ffffff"/>
+
+  <!-- Docker -->
+  <rect x="270" y="40" width="640" height="390" rx="16" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="290" y="68" font-size="15" font-weight="700" fill="#1d4ed8">Docker Compose · computador de la demo</text>
+
+  <!-- ESP32 -->
+  <rect x="20" y="110" width="180" height="110" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+  <text x="110" y="142" font-size="18" font-weight="700" text-anchor="middle" fill="#1e293b">ESP32</text>
+  <text x="110" y="166" font-size="13" text-anchor="middle" fill="#334155">DHT11: temp. y humedad</text>
+  <text x="110" y="185" font-size="13" text-anchor="middle" fill="#334155">BMP180: presión</text>
+  <text x="110" y="204" font-size="13" text-anchor="middle" fill="#334155">LED si pasa de 30 °C</text>
+
+  <!-- Simulador -->
+  <rect x="20" y="280" width="180" height="70" rx="12" fill="#ffffff" stroke="#64748b" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="110" y="310" font-size="15" font-weight="700" text-anchor="middle" fill="#1e293b">simulador.py</text>
+  <text x="110" y="330" font-size="13" text-anchor="middle" fill="#475569">plan B sin hardware</text>
+
+  <!-- Mosquitto -->
+  <rect x="300" y="110" width="160" height="110" rx="12" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="380" y="142" font-size="17" font-weight="700" text-anchor="middle" fill="#1e293b">Mosquitto</text>
+  <text x="380" y="164" font-size="13" text-anchor="middle" fill="#334155">broker MQTT</text>
+  <text x="380" y="183" font-size="13" text-anchor="middle" fill="#334155">puerto 1883</text>
+  <text x="380" y="204" font-size="11" text-anchor="middle" fill="#64748b">sala/servidores/clima</text>
+
+  <!-- Backend -->
+  <rect x="540" y="110" width="160" height="110" rx="12" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="620" y="142" font-size="17" font-weight="700" text-anchor="middle" fill="#1e293b">Backend</text>
+  <text x="620" y="164" font-size="13" text-anchor="middle" fill="#334155">FastAPI + paho-mqtt</text>
+  <text x="620" y="183" font-size="13" text-anchor="middle" fill="#334155">puerto 8000</text>
+  <text x="620" y="204" font-size="11" text-anchor="middle" fill="#64748b">alerta si temp &gt; 30 °C</text>
+
+  <!-- PostgreSQL -->
+  <rect x="770" y="110" width="120" height="110" rx="12" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="830" y="142" font-size="16" font-weight="700" text-anchor="middle" fill="#1e293b">PostgreSQL</text>
+  <text x="830" y="164" font-size="13" text-anchor="middle" fill="#334155">lecturas</text>
+  <text x="830" y="183" font-size="13" text-anchor="middle" fill="#334155">alertas</text>
+  <text x="830" y="204" font-size="11" text-anchor="middle" fill="#64748b">puerto 5432</text>
+
+  <!-- Dashboard -->
+  <rect x="540" y="300" width="160" height="90" rx="12" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="620" y="330" font-size="17" font-weight="700" text-anchor="middle" fill="#1e293b">Dashboard</text>
+  <text x="620" y="352" font-size="13" text-anchor="middle" fill="#334155">Nginx · puerto 8080</text>
+  <text x="620" y="372" font-size="11" text-anchor="middle" fill="#64748b">HTML + JS + Chart.js</text>
+
+  <!-- Navegador -->
+  <rect x="960" y="300" width="180" height="90" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="1050" y="330" font-size="17" font-weight="700" text-anchor="middle" fill="#1e293b">Navegador</text>
+  <text x="1050" y="352" font-size="13" text-anchor="middle" fill="#334155">gráfica en vivo</text>
+  <text x="1050" y="372" font-size="13" text-anchor="middle" fill="#b91c1c">aviso rojo de alerta</text>
+
+  <!-- Flechas -->
+  <g stroke="#334155" stroke-width="2" fill="none">
+    <line x1="200" y1="165" x2="298" y2="165" marker-end="url(#flecha)"/>
+    <path d="M200,315 L250,315 L250,195 L298,195" stroke-dasharray="6 5" marker-end="url(#flecha)"/>
+    <line x1="460" y1="165" x2="538" y2="165" marker-end="url(#flecha)"/>
+    <line x1="700" y1="165" x2="768" y2="165" marker-end="url(#flecha)"/>
+    <line x1="700" y1="345" x2="958" y2="345" marker-end="url(#flecha)"/>
+    <path d="M1050,300 L1050,262 L640,262 L640,222" marker-end="url(#flecha)"/>
+  </g>
+
+  <!-- Etiquetas de las flechas -->
+  <g font-size="12" fill="#0f172a">
+    <text x="214" y="150">MQTT</text>
+    <text x="206" y="184" font-size="11" fill="#475569">JSON / 5 s</text>
+    <text x="468" y="150">suscribe</text>
+    <text x="707" y="150">guarda</text>
+    <text x="720" y="336">sirve la página</text>
+    <text x="650" y="255" font-size="11">GET /lecturas, /lecturas/ultima, /alertas cada 5 s</text>
+  </g>
+  <text x="20" y="458" font-size="12" fill="#475569">Mensaje: {"temp": 24.5, "hum": 60, "pres": 751.2}  ·  red local por hotspot (WiFi 2.4 GHz)</text>
+</svg>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monitor del cuarto de servidores</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -77,6 +77,10 @@
     const API = `http://${location.hostname}:8000`;
     const LIMITE = 30;
 
+    // Modo demo: abrir la página con ?demo para ver el dashboard con datos de
+    // ejemplo, sin backend (sirve para probar el diseño y como plan B)
+    const DEMO = new URLSearchParams(location.search).has("demo");
+
     const grafica = new Chart(document.getElementById("grafica"), {
       type: "line",
       data: {
@@ -98,17 +102,64 @@
 
     const hora = f => new Date(f).toLocaleTimeString("es-CO");
 
+    // ---------- Datos de ejemplo (solo en modo demo) ----------
+    const demo = { lecturas: [], alertas: [] };
+
+    function agregarLecturaDemo(fecha, temp) {
+      const lectura = {
+        fecha: fecha.toISOString(),
+        temperatura: temp,
+        humedad: 45 + Math.random() * 20,
+        presion: 748 + Math.random() * 6
+      };
+      demo.lecturas.unshift(lectura);                 // la más reciente primero, como la API
+      demo.lecturas.length = Math.min(demo.lecturas.length, 30);
+      if (temp > LIMITE) {
+        demo.alertas.unshift({
+          fecha: lectura.fecha,
+          temperatura: temp,
+          mensaje: `Temperatura alta: ${temp.toFixed(1)} °C (límite ${LIMITE} °C)`
+        });
+        demo.alertas.length = Math.min(demo.alertas.length, 5);
+      }
+    }
+
+    if (DEMO) {
+      // 30 lecturas de los últimos 2,5 minutos; al final la sala se calienta
+      const ahora = Date.now();
+      for (let i = 29; i >= 0; i--) {
+        const temp = i < 3 ? 30.6 + (2 - i) * 0.5 : 24 + Math.random() * 3;
+        agregarLecturaDemo(new Date(ahora - i * 5000), temp);
+      }
+    }
+
+    // Pide a la API (o al modo demo) la última lectura, las recientes y las alertas
+    let primeraVez = true;
+    async function obtenerDatos() {
+      if (DEMO) {
+        if (!primeraVez) {
+          const caliente = Math.random() < 0.15;     // igual que el simulador
+          agregarLecturaDemo(new Date(), caliente ? 31 + Math.random() * 4 : 22 + Math.random() * 6);
+        }
+        primeraVez = false;
+        return { ultima: demo.lecturas[0], lecturas: demo.lecturas, alertas: demo.alertas };
+      }
+      const [ultima, lecturas, alertas] = await Promise.all([
+        fetch(`${API}/lecturas/ultima`).then(r => r.json()),
+        fetch(`${API}/lecturas?limite=30`).then(r => r.json()),
+        fetch(`${API}/alertas?limite=5`).then(r => r.json())
+      ]);
+      return { ultima, lecturas, alertas };
+    }
+
     async function actualizar() {
       try {
-        const [lecturas, alertas] = await Promise.all([
-          fetch(`${API}/lecturas?limite=30`).then(r => r.json()),
-          fetch(`${API}/alertas?limite=5`).then(r => r.json())
-        ]);
+        const { ultima, lecturas, alertas } = await obtenerDatos();
 
-        document.getElementById("estado").textContent = "Conectado a la API";
+        document.getElementById("estado").textContent =
+          DEMO ? "Modo demo: datos de ejemplo" : "Conectado a la API";
 
-        if (lecturas.length > 0) {
-          const ultima = lecturas[0];
+        if (ultima) {
           const t = document.getElementById("temp");
           t.textContent = `${ultima.temperatura.toFixed(1)} °C`;
           t.classList.toggle("caliente", ultima.temperatura > LIMITE);
