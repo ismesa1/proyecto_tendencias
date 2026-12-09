@@ -6,3 +6,5 @@
 
 // IP del computador que corre Docker (en Windows: comando ipconfig)
 #define MQTT_SERVER "192.168.1.50"
+
+#define PIN_BMP_VCC 23     // alimenta el BMP180 (consume menos de 1 mA)
