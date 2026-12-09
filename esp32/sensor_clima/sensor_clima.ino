@@ -24,6 +24,7 @@
 #define PIN_DHT    4
 #define TIPO_DHT   DHT11
 #define PIN_LED    2       // LED azul de la placa: se prende si hay alerta
+#define PIN_BMP_VCC 23     // alimenta el BMP180
 #define LIMITE     30.0
 
 const char* TOPICO = "sala/servidores/clima";
