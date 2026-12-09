@@ -24,6 +24,7 @@
 #define PIN_DHT    4
 #define TIPO_DHT   DHT11
 #define PIN_LED    2       // LED azul de la placa: se prende si hay alerta
+#define PIN_BMP_VCC 23     // alimenta el BMP180
 #define LIMITE     30.0
 
 const char* TOPICO = "sala/servidores/clima";
@@ -66,6 +67,10 @@ void setup() {
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT);
   dht.begin();
+
+  pinMode(PIN_BMP_VCC, OUTPUT);
+  digitalWrite(PIN_BMP_VCC, HIGH);   // encender el BMP180
+  delay(50);                         // darle tiempo de arrancar
 
   // Si el BMP180 no responde, el sistema sigue funcionando sin presión
   hayBMP = bmp.begin();
