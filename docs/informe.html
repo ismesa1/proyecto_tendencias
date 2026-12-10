@@ -144,9 +144,9 @@
   <h3>Recorrido de un dato</h3>
   <ol>
     <li>El ESP32 lee el DHT11 y el BMP180, arma el mensaje <code>{"temp": 31.0, "hum": 58.0, "pres": 751.2}</code> y lo
-      publica en el tópico <code>sala/servidores/clima</code> del broker Mosquitto (puerto 1883). Si la temperatura pasa
+      publica en el tópico <code>sala/servidores/clima</code> del broker MQTT (puerto 1883). Si la temperatura pasa
       de 30 °C, además prende su LED.</li>
-    <li>Mosquitto entrega el mensaje a todos los suscriptores del tópico; en este caso, el backend.</li>
+    <li>El broker entrega el mensaje a todos los suscriptores del tópico; en este caso, el backend.</li>
     <li>El backend (FastAPI con paho-mqtt) decodifica el JSON, inserta la lectura en la tabla <code>lecturas</code> de
       PostgreSQL y, como 31 °C es mayor a 30 °C, inserta también una fila en la tabla <code>alertas</code>.</li>
     <li>El navegador carga el dashboard desde Nginx (puerto 8080). Cada 5 segundos el dashboard consulta la API REST
@@ -160,7 +160,7 @@
     <tr><th style="width:32%">Elemento</th><th>Valor</th></tr>
     <tr><td>Tópico MQTT</td><td><code>sala/servidores/clima</code></td></tr>
     <tr><td>Mensaje del sensor</td><td><code>{"temp": 24.5, "hum": 60, "pres": 751.2}</code> cada 5 segundos (la presión es opcional)</td></tr>
-    <tr><td>Broker Mosquitto</td><td>puerto 1883</td></tr>
+    <tr><td>Broker MQTT</td><td>puerto 1883: Mosquitto en Docker para una red propia; en la prueba real se usó el broker público HiveMQ (<code>broker.hivemq.com</code>), ver sección 4.5</td></tr>
     <tr><td>Backend FastAPI</td><td>puerto 8000, documentación en <code>/docs</code></td></tr>
     <tr><td>Endpoints</td><td><code>GET /lecturas</code>, <code>GET /lecturas/ultima</code>, <code>GET /alertas</code></td></tr>
     <tr><td>Dashboard (Nginx)</td><td>puerto 8080</td></tr>
@@ -207,8 +207,8 @@
   <p>El ESP32 es un microcontrolador de bajo costo con WiFi integrado, lo que le permite publicar datos directamente en
   la red sin hardware adicional. Se programa en C++ con el framework de Arduino. El <strong>DHT11</strong> mide
   temperatura (0 a 50 °C, ±2 °C) y humedad relativa (20 a 90 %, ±5 %) por un solo pin digital. El
-  <strong>BMP180</strong> mide presión atmosférica por el bus I²C. En Bogotá la presión normal ronda los 750 hPa por la
-  altura, y no los 1013 hPa del nivel del mar.</p>
+  <strong>BMP180</strong> mide presión atmosférica por el bus I²C. La presión baja con la altura: al nivel del mar ronda los 1013 hPa y a
+  unos 2.000 m de altura, los 795 hPa.</p>
 
   <h3>MQTT y Mosquitto</h3>
   <p>MQTT es un protocolo de mensajería ligero, diseñado para dispositivos con pocos recursos y redes poco confiables.
@@ -278,7 +278,10 @@
   <p>El BMP180 consume menos de 1 mA, por lo que se alimenta desde un pin de salida (GPIO 23) que el programa pone en
   alto al arrancar. Esto deja libre el pin de 3V3 para el DHT11.</p>
 
-  <div class="pendiente foto">PENDIENTE: foto del montaje (ESP32, DHT11 y BMP180 conectados).</div>
+  <figure>
+    <img src="montaje.jpg" alt="Montaje del ESP32 con el DHT11 y el BMP180" style="max-width:80%">
+    <figcaption>Figura 2. Montaje real: ESP32 conectado al DHT11 y al BMP180 con cables dupont, alimentado por USB.</figcaption>
+  </figure>
 
   <p>El programa (<code>sensor_clima.ino</code>) se conecta al hotspot y al broker, y luego, cada 5 segundos, lee los
   sensores, arma el JSON y lo publica. Si el BMP180 no responde, el sistema sigue funcionando y envía el mensaje sin
@@ -356,9 +359,8 @@ CREATE TABLE alertas (
   genera datos de ejemplo en el navegador, con la misma lógica del simulador.</p>
   <figure>
     <img src="captura_dashboard_demo.png" alt="Dashboard con una alerta activa" style="max-width:88%">
-    <figcaption>Figura 2. Dashboard con una alerta activa (captura en modo demo).</figcaption>
+    <figcaption>Figura 3. Dashboard con una alerta activa (captura en modo demo).</figcaption>
   </figure>
-  <div class="pendiente">PENDIENTE (opcional): reemplazar la Figura 2 por una captura del sistema real con datos del ESP32.</div>
 
   <h3 class="salto">4.5 Puesta en marcha</h3>
   <ol>
@@ -370,6 +372,11 @@ CREATE TABLE alertas (
       para que el ESP32 alcance el broker.</li>
     <li>En <code>secrets.h</code> se pone el nombre y la clave del hotspot y la IP del computador (comando
       <code>ipconfig</code>), y se sube el programa al ESP32.</li>
+    <li>Alternativa usada en la prueba real: para no depender del firewall de Windows, el ESP32 publicó en el broker
+      público HiveMQ (<code>MQTT_SERVER "broker.hivemq.com"</code> en <code>secrets.h</code>) y el backend se suscribió
+      al mismo broker (<code>MQTT_HOST: broker.hivemq.com</code> en <code>docker-compose.yml</code>). El resto del
+      sistema no cambia. Al ser un broker público, cualquiera puede leer ese tópico, por lo que solo es adecuado para
+      una demostración; en una instalación real se usa el Mosquitto local.</li>
     <li>El dashboard queda en <code>http://localhost:8080</code> y la documentación de la API en
       <code>http://localhost:8000/docs</code>.</li>
   </ol>
@@ -378,57 +385,70 @@ CREATE TABLE alertas (
   <p>Se hicieron pruebas funcionales de cada parte y del sistema completo. La última columna registra lo que se observó.</p>
   <table>
     <tr><th style="width:17%">Prueba</th><th style="width:31%">Cómo se hace</th><th style="width:24%">Resultado esperado</th><th>Resultado obtenido</th></tr>
-    <tr><td>Llegada de mensajes al broker</td><td><code>docker compose exec mosquitto mosquitto_sub -t sala/servidores/clima -v</code></td><td>Un JSON cada 5 s</td><td><span class="dato">completar</span></td></tr>
-    <tr><td>Backend sin hardware</td><td>Correr <code>python simulador.py</code> y consultar <code>/lecturas</code> en <code>/docs</code></td><td>Las lecturas aparecen en la base de datos</td><td><span class="dato">completar</span></td></tr>
-    <tr><td>Sensor real</td><td>Monitor Serie del ESP32 a 115200 baudios</td><td><code>Enviado: {...}</code> cada 5 s</td><td>El ESP32 publica las lecturas del DHT11 y del BMP180 por MQTT. <span class="dato">confirmar</span></td></tr>
-    <tr><td>Alerta</td><td>Calentar el sensor con la mano o un secador hasta pasar de 30 °C</td><td>Aviso rojo en el dashboard, fila en <code>/alertas</code> y LED azul encendido</td><td><span class="dato">completar</span></td></tr>
-    <tr><td>Persistencia</td><td><code>docker compose restart</code> y volver a abrir el dashboard</td><td>El historial se conserva</td><td><span class="dato">completar</span></td></tr>
+    <tr><td>Llegada de mensajes al broker</td><td><code>docker compose exec mosquitto mosquitto_sub -h broker.hivemq.com -t sala/servidores/clima -v</code></td><td>Un JSON cada 5 s</td><td>Cumplió: llegó un JSON con temperatura, humedad y presión cada 5 s.</td></tr>
+    <tr><td>Backend sin hardware</td><td>Correr el simulador (dentro del contenedor del backend: <code>docker compose exec -T backend python -u - broker.hivemq.com &lt; simulador.py</code>) y consultar <code>/lecturas</code> en <code>/docs</code></td><td>Las lecturas aparecen en la base de datos</td><td>Cumplió: las lecturas simuladas aparecieron en <code>/lecturas</code> y en el dashboard, y las mayores a 30 °C generaron alertas.</td></tr>
+    <tr><td>Sensor real</td><td>Monitor Serie del ESP32 a 115200 baudios</td><td><code>Enviado: {...}</code> cada 5 s</td><td>Cumplió: el ESP32 publicó las lecturas del DHT11 y del BMP180 por MQTT cada 5 s.</td></tr>
+    <tr><td>Alerta</td><td>Calentar el sensor con la mano o un secador hasta pasar de 30 °C</td><td>Aviso rojo en el dashboard, fila en <code>/alertas</code> y LED azul encendido</td><td>Cumplió: el sensor llegó a 31,1 °C, el aviso rojo apareció en unos 5 s, las alertas quedaron en <code>/alertas</code> y se encendió el LED azul.</td></tr>
+    <tr><td>Persistencia</td><td><code>docker compose restart</code> y volver a abrir el dashboard</td><td>El historial se conserva</td><td>Cumplió: después del reinicio el dashboard volvió a mostrar las lecturas anteriores.</td></tr>
   </table>
+  <figure>
+    <img src="captura_dashboard_real.png" alt="Dashboard con datos reales del ESP32 después del reinicio" style="max-width:88%">
+    <figcaption>Figura 4. Dashboard con datos reales del ESP32 después de <code>docker compose restart</code>: se conservan las
+    lecturas anteriores al reinicio. El salto entre 7:59 y 8:10 p. m. es la interrupción analizada en las conclusiones.</figcaption>
+  </figure>
 
   <div style="break-inside: avoid">
   <p>Durante la prueba con el sensor real se dejó el sistema funcionando y se obtuvieron estos datos de la base de
   datos:</p>
   <table>
     <tr><th style="width:52%">Medida</th><th>Valor</th></tr>
-    <tr><td>Duración de la prueba</td><td><span class="dato">__ minutos</span></td></tr>
-    <tr><td>Lecturas guardadas / lecturas esperadas (una cada 5 s)</td><td><span class="dato">__ / __ (__ %)</span></td></tr>
-    <tr><td>Temperatura mínima, promedio y máxima</td><td><span class="dato">__ / __ / __ °C</span></td></tr>
-    <tr><td>Humedad mínima y máxima</td><td><span class="dato">__ / __ %</span></td></tr>
-    <tr><td>Presión promedio</td><td><span class="dato">__ hPa</span></td></tr>
-    <tr><td>Alertas registradas</td><td><span class="dato">__</span></td></tr>
-    <tr><td>Tiempo desde que el sensor pasa de 30 °C hasta que aparece el aviso en el dashboard</td><td><span class="dato">__ s</span> (máximo teórico: 10 s, un envío más una consulta)</td></tr>
+    <tr><td>Duración de la prueba</td><td>47,4 minutos (9 de diciembre, de 7:25 p. m. a 8:12 p. m.)</td></tr>
+    <tr><td>Lecturas guardadas / lecturas esperadas (una cada 5 s)</td><td>424 / 569 (74,5 %)</td></tr>
+    <tr><td>Temperatura mínima, promedio y máxima</td><td>21,9 / 25,1 / 31,1 °C</td></tr>
+    <tr><td>Humedad mínima y máxima</td><td>58 / 94 %</td></tr>
+    <tr><td>Presión promedio</td><td>794,5 hPa</td></tr>
+    <tr><td>Alertas registradas</td><td>22</td></tr>
+    <tr><td>Tiempo desde que el sensor pasa de 30 °C hasta que aparece el aviso en el dashboard</td><td>5 s (máximo teórico: 10 s, un envío más una consulta)</td></tr>
   </table>
   </div>
-  <div class="pendiente">PENDIENTE: llenar las dos tablas con los datos de la prueba real y borrar este recuadro. Las cifras se
-  obtienen con:<br>
-  <code>docker compose exec db psql -U monitor -d monitor -c "SELECT count(*), min(fecha), max(fecha), min(temperatura), round(avg(temperatura)::numeric,1), max(temperatura), min(humedad), max(humedad), round(avg(presion)::numeric,1) FROM lecturas;"</code><br>
-  <code>docker compose exec db psql -U monitor -d monitor -c "SELECT count(*) FROM alertas;"</code><br>
-  Lecturas esperadas = duración en segundos ÷ 5.</div>
+  <p>Las cifras se obtuvieron de PostgreSQL al terminar la prueba, con estas consultas. Las lecturas esperadas son la
+  duración en segundos dividida entre 5 (2.845 s ÷ 5 ≈ 569). El tiempo hasta el aviso se midió con un cronómetro.</p>
+  <pre><code>SELECT count(*), min(fecha), max(fecha), min(temperatura), round(avg(temperatura)::numeric,1),
+       max(temperatura), min(humedad), max(humedad), round(avg(presion)::numeric,1) FROM lecturas;
+SELECT count(*) FROM alertas;</code></pre>
 
   <h3>4.7 Plan B</h3>
   <p>Si el día de la demostración falla el WiFi o el sensor, se usa el simulador, que publica en el mismo tópico y con el
   mismo formato, así que el resto del sistema funciona sin cambios. Si tampoco es posible levantar los servicios, se
   muestra el video de respaldo.</p>
-  <div class="pendiente">PENDIENTE: enlace al video de la demostración.</div>
+  <p style="word-break: break-all"><strong>Video de la demostración:</strong> <a href="https://drive.google.com/file/d/1NgVh-fSQmAeSr9ZgCRCwCEAGojys5y-E/view?usp=drivesdk">https://drive.google.com/file/d/1NgVh-fSQmAeSr9ZgCRCwCEAGojys5y-E/view?usp=drivesdk</a></p>
 </section>
 
 <!-- ===================== 5. CONCLUSIONES ===================== -->
 <section>
   <h2>5. Conclusiones</h2>
   <h3>Análisis de los resultados</h3>
-  <div class="pendiente">PENDIENTE: completar los espacios amarillos con los datos de la sección 4.6 y ajustar el texto
-  si algo no funcionó como se esperaba.</div>
-  <p>El sistema cumplió el objetivo planteado: midió la temperatura, la humedad y la presión del cuarto, guardó
-  <span class="dato">__</span> lecturas en PostgreSQL y mostró cada una en el dashboard en tiempo real. Se recibieron
-  <span class="dato">__ %</span> de las lecturas esperadas; <span class="dato">explicar la causa de las faltantes, si
-  las hubo (por ejemplo, lecturas fallidas del DHT11, que el programa descarta, o cortes del WiFi)</span>.</p>
+  <p>El sistema cumplió el objetivo planteado: midió la temperatura, la humedad y la presión durante 47 minutos,
+  guardó 424 lecturas en PostgreSQL y mostró cada una en el dashboard en tiempo real. Las cinco pruebas funcionales
+  dieron el resultado esperado.</p>
+  <p>Se recibió el 74,5 % de las lecturas esperadas (424 de 569); faltaron 145. Casi todas, unas 128, corresponden a
+  una sola interrupción de casi 11 minutos, entre las 7:59:43 y las 8:10:27 p. m., en la que no llegó ninguna lectura
+  (se ve como un salto en la Figura 4). La causa fue que el iPhone que compartía la red se bloqueó durante la
+  prueba y el hotspot dejó de dar conexión; al desbloquearlo, el ESP32 se reconectó solo y siguió enviando, sin
+  intervención. Las otras faltantes, unas 17, se explican
+  por lecturas fallidas del DHT11, que el programa descarta sin enviar, y por los segundos en que el backend estuvo
+  detenido durante la prueba de persistencia. Además, los mensajes se publican con QoS 0, sin confirmación de entrega,
+  así que un mensaje que se pierde en la red no se reenvía. Para un monitoreo real conviene una red WiFi fija en lugar
+  de un hotspot, QoS 1 y el Mosquitto local. Sin contar esa interrupción, se recibió cerca del 96 % de las lecturas.</p>
   <p>Al calentar el sensor por encima de 30 °C, el aviso rojo apareció en el dashboard en unos
-  <span class="dato">__</span> segundos, dentro del máximo esperado de 10 s (5 s entre envíos del ESP32 más 5 s entre
+  5 segundos, dentro del máximo esperado de 10 s (5 s entre envíos del ESP32 más 5 s entre
   consultas del dashboard), y el LED del ESP32 se encendió de inmediato porque la decisión se toma en el propio
-  dispositivo. Se registraron <span class="dato">__</span> alertas.</p>
-  <p>La temperatura medida estuvo entre <span class="dato">__ y __ °C</span>. El DHT11 tiene una precisión de ±2 °C, que es
-  suficiente para detectar un calentamiento peligroso, pero no para un control fino del clima de la sala. La presión
-  promedio fue de <span class="dato">__</span> hPa, coherente con la altura de Bogotá (unos 750 hPa).</p>
+  dispositivo. Se registraron 22 alertas, una por cada lectura que superó los 30 °C mientras duró el calentamiento.</p>
+  <p>La temperatura medida estuvo entre 21,9 y 31,1 °C, con un promedio de 25,1 °C. El DHT11 tiene una precisión de
+  ±2 °C, que es suficiente para detectar un calentamiento peligroso, pero no para un control fino del clima de la sala.
+  La humedad llegó a 94 %, por encima del rango de medición del DHT11 (hasta 90 %); ese valor coincide con el
+  calentamiento del sensor y debe tomarse como aproximado. La presión promedio fue de 794,5 hPa, coherente con una
+  altura de unos 2.000 m sobre el nivel del mar.</p>
   <p>Además, mientras la temperatura sigue alta el backend guarda una alerta en cada lectura, es decir, una cada 5
   segundos. Esto cumple el requisito, pero llena la tabla de alertas con filas repetidas; es una de las mejoras
   propuestas.</p>
